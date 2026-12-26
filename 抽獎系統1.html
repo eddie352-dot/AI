@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>讓AI解決我的生活大小事_抽獎系統</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --accent: #f59e0b;
+      --danger: #dc2626;
+      --success: #059669;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #fff;
+      text-align: center;
+      padding: 16px 20px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
+      position: relative;
+      z-index: 10;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 32px);
+      letter-spacing: 1px;
+    }
+
+    .layout {
+      flex: 1;
+      display: flex;
+      gap: 16px;
+      padding: 16px;
+      align-items: stretch;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* 左側面板（可收合） */
+    .sidebar-left {
+      width: 300px;
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      transition: width 0.25s ease, padding 0.25s ease, opacity 0.25s ease;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .sidebar-left.collapsed {
+      width: 0;
+      padding: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel-header {
+      padding: 14px 16px;
+      background: #eff6ff;
+      border-bottom: 1px solid #dbeafe;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: bold;
+      font-size: 18px;
+    }
+
+    .badge {
+      background: var(--primary);
+      color: #fff;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 15px;
+    }
+
+    .add-box {
+      padding: 12px;
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .add-box input {
+      flex: 1;
+      padding: 9px 10px;
+      font-size: 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.2s, opacity 0.2s;
+      color: #fff;
+      background: var(--primary);
+    }
+
+    .btn:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-danger { background: var(--danger); padding: 4px 10px; font-size: 14px; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+
+    .btn-toggle-left {
+      position: fixed;
+      left: 12px;
+      top: 86px;
+      z-index: 20;
+      background: #1e40af;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+    }
+
+    .participant-list {
+      list-style: none;
+      margin: 0;
+      padding: 8px 12px;
+      overflow-y: auto;
+      max-height: calc(100vh - 260px);
+      flex: 1;
+    }
+
+    .participant-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+
+    /* 中間轉盤區 */
+    .center-stage {
+      flex: 1;
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .controls-bar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 16px;
+      font-weight: bold;
+      background: #fff;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
+    }
+
+    .control-group input[type="number"] {
+      width: 72px;
+      padding: 6px 8px;
+      font-size: 17px;
+      font-weight: bold;
+      text-align: center;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .control-group input[type="range"] {
+      width: 80px;
+      cursor: pointer;
+    }
+
+    #drawBtn {
+      background: linear-gradient(135deg, #ea580c, #f59e0b);
+      font-size: 19px;
+      padding: 12px 24px;
+      box-shadow: 0 4px 10px rgba(234, 88, 12, 0.35);
+    }
+
+    #drawBtn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #c2410c, #d97706);
+    }
+
+    .btn-music { background: #059669; }
+    .btn-music:hover:not(:disabled) { background: #047857; }
+    .btn-sfx { background: #7c3aed; }
+    .btn-sfx:hover:not(:disabled) { background: #6d28d9; }
+
+    .timer-display {
+      font-size: 28px;
+      font-weight: bold;
+      color: #dc2626;
+      background: #fef2f2;
+      border: 2px solid #fecaca;
+      border-radius: 10px;
+      padding: 4px 18px;
+      margin-bottom: 10px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+    }
+
+    .wheel-wrapper {
+      position: relative;
+      width: min(560px, 78vw);
+      height: min(560px, 78vw);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas#wheelCanvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+      background: #fff;
+    }
+
+    /* 上方指針 */
+    .pointer {
+      position: absolute;
+      top: -14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 18px solid transparent;
+      border-right: 18px solid transparent;
+      border-top: 38px solid #dc2626;
+      filter: drop-shadow(0 3px 4px rgba(0,0,0,0.35));
+      z-index: 5;
+      transform-origin: 50% 8px;
+    }
+
+    .pointer.tick {
+      transform: translateX(-50%) rotate(-12deg);
+    }
+
+    /* 右側中獎名單 */
+    .sidebar-right {
+      width: 280px;
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .winner-list {
+      list-style: none;
+      margin: 0;
+      padding: 12px;
+      overflow-y: auto;
+      max-height: calc(100vh - 180px);
+      flex: 1;
+    }
+
+    .winner-list li {
+      background: #fffbeb;
+      border: 2px solid #fcd34d;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #92400e;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      animation: popIn 0.35s ease;
+    }
+
+    .winner-order {
+      font-size: 13px;
+      background: #f59e0b;
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.85); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    /* 中獎彈窗動畫 */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-overlay.show { display: flex; }
+
+    .modal-card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 34px 44px;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.35);
+      border: 4px solid #f59e0b;
+      animation: bounceIn 0.5s ease;
+      max-width: 90vw;
+      position: relative;
+      z-index: 102;
+    }
+
+    .modal-card h2 {
+      margin: 0 0 10px;
+      font-size: 26px;
+      color: #b45309;
+    }
+
+    .winner-name-big {
+      font-size: clamp(34px, 6vw, 56px);
+      font-weight: 900;
+      color: #dc2626;
+      margin: 12px 0 24px;
+    }
+
+    @keyframes bounceIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      65% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); }
+    }
+
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 101;
+    }
+
+    @media (max-width: 1100px) {
+      .layout { flex-direction: column; }
+      .sidebar-left, .sidebar-right { width: 100%; }
+      .sidebar-left.collapsed { height: 0; width: 100%; }
+      .btn-toggle-left { top: 14px; left: 10px; padding: 6px 10px; font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>讓AI解決我的生活大小事_抽獎系統</h1>
+  </header>
+
+  <button id="toggleLeftBtn" class="btn-toggle-left">收合名單</button>
+
+  <div class="layout">
+    <!-- 左邊：學員名單 -->
+    <aside id="leftSidebar" class="sidebar-left">
+      <div class="panel-header">
+        <span>學員名單</span>
+        <span id="participantCount" class="badge">26 人</span>
+      </div>
+      <div class="add-box">
+        <input id="newNameInput" type="text" placeholder="輸入新學員姓名" />
+        <button id="addBtn" class="btn">新增</button>
+      </div>
+      <ul id="participantList" class="participant-list"></ul>
+    </aside>
+
+    <!-- 中間：圓盤轉轉樂 -->
+    <main class="center-stage">
+      <div class="controls-bar">
+        <div class="control-group">
+          <label for="durationInput">倒數秒數</label>
+          <input id="durationInput" type="number" min="1" max="60" step="0.5" value="5" />
+          <span>秒</span>
+        </div>
+
+        <button id="drawBtn" class="btn">隨機抽獎</button>
+
+        <div class="control-group">
+          <button id="musicBtn" class="btn btn-music">播放音樂</button>
+          <input id="musicVol" type="range" min="0" max="1" step="0.05" value="0.5" title="頒獎音樂音量" />
+        </div>
+
+        <div class="control-group">
+          <button id="sfxBtn" class="btn btn-sfx">播放音效</button>
+          <input id="sfxVol" type="range" min="0" max="1" step="0.05" value="0.7" title="拍手音效音量" />
+        </div>
+      </div>
+
+      <div id="timerDisplay" class="timer-display">0.00 秒</div>
+
+      <div class="wheel-wrapper">
+        <div id="pointer" class="pointer"></div>
+        <canvas id="wheelCanvas" width="700" height="700"></canvas>
+      </div>
+    </main>
+
+    <!-- 右邊：中獎名單 -->
+    <aside class="sidebar-right">
+      <div class="panel-header">
+        <span>中獎名單</span>
+        <span id="winnerCount" class="badge" style="background:#d97706;">0 人</span>
+      </div>
+      <ul id="winnerList" class="winner-list"></ul>
+    </aside>
+  </div>
+
+  <!-- 中獎彈窗與彩帶 -->
+  <canvas id="confettiCanvas"></canvas>
+  <div id="winnerModal" class="modal-overlay">
+    <div class="modal-card">
+      <h2>恭喜中獎！</h2>
+      <div id="modalWinnerName" class="winner-name-big"></div>
+      <button id="closeModalBtn" class="btn" style="font-size:18px; padding:10px 28px;">關閉</button>
+    </div>
+  </div>
+
+  <!-- 音訊元素 -->
+  <audio id="bgMusic" src="https://cch98879.github.io/AI/頒獎音樂.mp3" loop preload="auto"></audio>
+  <audio id="clapSfx" src="https://cch98879.github.io/AI/拍手.mp3" loop preload="auto"></audio>
+
+  <script>
+    // 預設 26 位學員名單
+    let participants = [
+      "01王麗珠", "02林雅慧", "03許芳榛", "04曾玉美", "05黃鳳庭",
+      "06王淑貞", "07黃秋香", "08林麗華", "09鄭健彰", "10楊秀姝",
+      "11陳秀蓉", "12林筱雲", "13林奕儒", "14謝幸吟", "15許惠",
+      "16粘麗莉", "17莊欽章", "18施惠蓁", "19曾昭銘", "20廖德昭",
+      "21李森平", "22陸曉蘭", "23林科鋐", "24高士弘", "25施慧玲",
+      "26孫連雲"
+    ];
+    let winners = [];
+    let isSpinning = false;
+    let currentRotation = 0; // radians
+    let lastSliceIndex = -1;
+
+    // 柔和且高辨識度的扇形配色
+    const sliceColors = [
+      "#dbeafe", "#fef3c7", "#dcfce7", "#fce7f3",
+      "#e0e7ff", "#ffedd5", "#d1fae5", "#fae8ff"
+    ];
+
+    // DOM
+    const leftSidebar = document.getElementById("leftSidebar");
+    const toggleLeftBtn = document.getElementById("toggleLeftBtn");
+    const participantListEl = document.getElementById("participantList");
+    const participantCountEl = document.getElementById("participantCount");
+    const newNameInput = document.getElementById("newNameInput");
+    const addBtn = document.getElementById("addBtn");
+    const drawBtn = document.getElementById("drawBtn");
+    const durationInput = document.getElementById("durationInput");
+    const timerDisplay = document.getElementById("timerDisplay");
+    const wheelCanvas = document.getElementById("wheelCanvas");
+    const ctx = wheelCanvas.getContext("2d");
+    const pointerEl = document.getElementById("pointer");
+    const winnerListEl = document.getElementById("winnerList");
+    const winnerCountEl = document.getElementById("winnerCount");
+    const winnerModal = document.getElementById("winnerModal");
+    const modalWinnerName = document.getElementById("modalWinnerName");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+
+    // 音樂與音效
+    const bgMusic = document.getElementById("bgMusic");
+    const musicBtn = document.getElementById("musicBtn");
+    const musicVol = document.getElementById("musicVol");
+    const clapSfx = document.getElementById("clapSfx");
+    const sfxBtn = document.getElementById("sfxBtn");
+    const sfxVol = document.getElementById("sfxVol");
+
+    bgMusic.volume = parseFloat(musicVol.value);
+    clapSfx.volume = parseFloat(sfxVol.value);
+
+    musicBtn.addEventListener("click", () => {
+      if (bgMusic.paused) {
+        bgMusic.play().then(() => { musicBtn.textContent = "關閉音樂"; })
+          .catch(() => alert("無法播放音樂，請確認網路連線或點擊允許播放。"));
+      } else {
+        bgMusic.pause();
+        musicBtn.textContent = "播放音樂";
+      }
+    });
+    musicVol.addEventListener("input", () => { bgMusic.volume = parseFloat(musicVol.value); });
+
+    sfxBtn.addEventListener("click", () => {
+      if (clapSfx.paused) {
+        clapSfx.play().then(() => { sfxBtn.textContent = "關閉音效"; })
+          .catch(() => alert("無法播放音效，請確認網路連線或點擊允許播放。"));
+      } else {
+        clapSfx.pause();
+        sfxBtn.textContent = "播放音效";
+      }
+    });
+    sfxVol.addEventListener("input", () => { clapSfx.volume = parseFloat(sfxVol.value); });
+
+    // Web Audio API 指針撥動音效
+    let audioCtx = null;
+    function playTickSound() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(920, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(320, audioCtx.currentTime + 0.035);
+        gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.04);
+      } catch (e) {}
+    }
+
+    // 收合 / 展開左邊表單
+    toggleLeftBtn.addEventListener("click", () => {
+      const collapsed = leftSidebar.classList.toggle("collapsed");
+      toggleLeftBtn.textContent = collapsed ? "展開名單" : "收合名單";
+    });
+
+    // 渲染左邊名單
+    function renderParticipants() {
+      participantListEl.innerHTML = "";
+      participantCountEl.textContent = `${participants.length} 人`;
+      participants.forEach((name, index) => {
+        const li = document.createElement("li");
+        const span = document.createElement("span");
+        span.textContent = name;
+        const delBtn = document.createElement("button");
+        delBtn.className = "btn btn-danger";
+        delBtn.textContent = "刪除";
+        delBtn.disabled = isSpinning;
+        delBtn.addEventListener("click", () => {
+          if (isSpinning) return;
+          participants.splice(index, 1);
+          renderParticipants();
+          drawWheel();
+        });
+        li.appendChild(span);
+        li.appendChild(delBtn);
+        participantListEl.appendChild(li);
+      });
+    }
+
+    // 新增學員
+    function addParticipant() {
+      if (isSpinning) return;
+      const val = newNameInput.value.trim();
+      if (!val) return;
+      participants.push(val);
+      newNameInput.value = "";
+      renderParticipants();
+      drawWheel();
+    }
+    addBtn.addEventListener("click", addParticipant);
+    newNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") addParticipant();
+    });
+
+    // 渲染右邊中獎名單（最新排在最上方）
+    function renderWinners() {
+      winnerListEl.innerHTML = "";
+      winnerCountEl.textContent = `${winners.length} 人`;
+      winners.forEach((name, idx) => {
+        const li = document.createElement("li");
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = name;
+        const orderSpan = document.createElement("span");
+        orderSpan.className = "winner-order";
+        orderSpan.textContent = `第 ${winners.length - idx} 位`;
+        li.appendChild(nameSpan);
+        li.appendChild(orderSpan);
+        winnerListEl.appendChild(li);
+      });
+    }
+
+    // 繪製圓盤轉轉樂
+    function drawWheel() {
+      const w = wheelCanvas.width;
+      const h = wheelCanvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const radius = Math.min(cx, cy) - 12;
+
+      ctx.clearRect(0, 0, w, h);
+
+      if (participants.length === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#e5e7eb";
+        ctx.fill();
+        ctx.fillStyle = "#374151";
+        ctx.font = "bold 32px Microsoft JhengHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("目前無學員名單", cx, cy);
+        return;
+      }
+
+      const sliceAngle = (Math.PI * 2) / participants.length;
+
+      for (let i = 0; i < participants.length; i++) {
+        const startAngle = currentRotation + i * sliceAngle;
+        const endAngle = startAngle + sliceAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = sliceColors[i % sliceColors.length];
+        ctx.fill();
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 繪製名字（字體依人數動態調整，確保26人清晰好讀）
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startAngle + sliceAngle / 2);
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#111827";
+        const fontSize = participants.length > 22 ? 20 : participants.length > 14 ? 24 : 28;
+        ctx.font = `bold ${fontSize}px "Microsoft JhengHei", "PingFang TC", sans-serif`;
+        ctx.fillText(participants[i], radius - 18, 0);
+        ctx.restore();
+      }
+
+      // 中心裝飾圓
+      ctx.beginPath();
+      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+      ctx.fillStyle = "#1e3a8a";
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 20px Microsoft JhengHei, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("抽獎", cx, cy);
+    }
+
+    // 計算上方指針 (-Math.PI/2) 目前指向的索引
+    function getSelectedIndex(rotation) {
+      const n = participants.length;
+      if (n === 0) return -1;
+      const sliceAngle = (Math.PI * 2) / n;
+      const pointerAngle = -Math.PI / 2;
+      let normalized = (pointerAngle - rotation) % (Math.PI * 2);
+      if (normalized < 0) normalized += Math.PI * 2;
+      return Math.floor(normalized / sliceAngle) % n;
+    }
+
+    // 物理加減速緩動函數（前段加速，後段平滑減速）
+    function easeInOutQuart(t) {
+      return t < 0.35
+        ? 4 * t * t * t
+        : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    // 鎖定/解鎖按鈕
+    function setControlsLocked(locked) {
+      isSpinning = locked;
+      drawBtn.disabled = locked;
+      addBtn.disabled = locked;
+      newNameInput.disabled = locked;
+      durationInput.disabled = locked;
+      renderParticipants();
+    }
+
+    // 開始抽獎
+    drawBtn.addEventListener("click", () => {
+      if (isSpinning) return;
+      if (participants.length === 0) {
+        alert("名單已空，請先新增學員！");
+        return;
+      }
+
+      const sec = Math.max(1, parseFloat(durationInput.value) || 5);
+      const durationMs = sec * 1000;
+      const startRotation = currentRotation;
+      // 隨機決定目標角度（至少轉 6~10 圈，確保視覺刺激且完全隨機）
+      const extraSpins = (6 + Math.floor(Math.random() * 5)) * Math.PI * 2;
+      const randomOffset = Math.random() * Math.PI * 2;
+      const targetRotation = startRotation + extraSpins + randomOffset;
+
+      setControlsLocked(true);
+      lastSliceIndex = getSelectedIndex(currentRotation);
+      const startTime = performance.now();
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const remaining = Math.max(0, (durationMs - elapsed) / 1000);
+        timerDisplay.textContent = `${remaining.toFixed(2)} 秒`;
+
+        const progress = Math.min(1, elapsed / durationMs);
+        const eased = easeInOutQuart(progress);
+        currentRotation = startRotation + (targetRotation - startRotation) * eased;
+        drawWheel();
+
+        // 指針撥動偵測與音效
+        const curIdx = getSelectedIndex(currentRotation);
+        if (curIdx !== lastSliceIndex) {
+          lastSliceIndex = curIdx;
+          playTickSound();
+          pointerEl.classList.add("tick");
+          setTimeout(() => pointerEl.classList.remove("tick"), 45);
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          // 精確停在 0.00 秒
+          timerDisplay.textContent = "0.00 秒";
+          const winnerIndex = getSelectedIndex(currentRotation);
+          const winnerName = participants[winnerIndex];
+
+          // 加入右邊中獎名單（最新排在最上方）
+          winners.unshift(winnerName);
+          // 從左邊與轉盤自動刪除
+          participants.splice(winnerIndex, 1);
+
+          setControlsLocked(false);
+          renderWinners();
+          drawWheel();
+          showWinnerAnimation(winnerName);
+        }
+      }
+
+      requestAnimationFrame(animate);
+    });
+
+    // 彩帶動畫
+    const confettiCanvas = document.getElementById("confettiCanvas");
+    const cctx = confettiCanvas.getContext("2d");
+    let confettiPieces = [];
+    let confettiAnimId = null;
+
+    function launchConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      confettiPieces = Array.from({ length: 120 }, () => ({
+        x: Math.random() * confettiCanvas.width,
+        y: Math.random() * -confettiCanvas.height * 0.5,
+        w: 8 + Math.random() * 8,
+        h: 6 + Math.random() * 8,
+        color: ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899"][Math.floor(Math.random() * 6)],
+        vy: 3 + Math.random() * 4,
+        vx: (Math.random() - 0.5) * 3,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.2
+      }));
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+      updateConfetti();
+    }
+
+    function updateConfetti() {
+      cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiPieces.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        cctx.save();
+        cctx.translate(p.x, p.y);
+        cctx.rotate(p.rot);
+        cctx.fillStyle = p.color;
+        cctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        cctx.restore();
+      });
+      if (winnerModal.classList.contains("show")) {
+        confettiAnimId = requestAnimationFrame(updateConfetti);
+      } else {
+        cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+    }
+
+    function showWinnerAnimation(name) {
+      modalWinnerName.textContent = name;
+      winnerModal.classList.add("show");
+      launchConfetti();
+    }
+
+    closeModalBtn.addEventListener("click", () => {
+      winnerModal.classList.remove("show");
+    });
+
+    // 初始化
+    renderParticipants();
+    renderWinners();
+    drawWheel();
+  </script>
+</body>
+</html>
